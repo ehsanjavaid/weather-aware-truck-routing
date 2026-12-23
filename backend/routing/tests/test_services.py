@@ -1,4 +1,5 @@
 import math
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
@@ -98,6 +99,12 @@ class ThreeRoutes(SimpleTestCase):
     def test_detours_fill_the_gap_but_repeats_and_very_slow_roads_are_dropped(self):
         detours = [[self.road("same as a", 0)], [self.road("too slow", 1, 7200)], [self.road("c", -1)], [self.road("unused", 2)]]
         self.assertEqual(self.find([self.road("a", 0), self.road("b", 2)], detours), (["a", "b", "c"], 3))
+
+    def test_routes_with_the_same_name_are_told_apart(self):
+        north = replace(self.road("I 75 and I 65", 0), roads=("I 65", "I 75", "I 24"))
+        south = replace(self.road("I 75 and I 65", 2), roads=("I 75", "I 65", "I 71"))
+        names, _ = self.find([north, south, self.road("US 41", 4)], [])
+        self.assertEqual(names, ["I 75 and I 65 via I 24", "I 75 and I 65 via I 71", "US 41"])
 
     def test_no_road(self):
         with self.assertRaisesMessage(ServiceError, "No road route"):

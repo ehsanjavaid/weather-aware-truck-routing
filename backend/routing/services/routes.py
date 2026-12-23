@@ -5,7 +5,7 @@ beside the trip, then dropping any result that mostly repeats a route we already
 """
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from django.core.cache import cache
 
@@ -29,6 +29,7 @@ class RoadRoute:
     points: list[tuple[float, float]]
     meters: list[float]
     seconds: list[float]
+    roads: tuple[str, ...] = ()  # longest first
 
 
 def _ask(stops, alternatives: int = 0) -> list[RoadRoute]:
@@ -54,19 +55,30 @@ def _read(route: dict) -> RoadRoute:
     seconds = [s for leg in route["legs"] for s in leg["annotation"]["duration"]]
     if len(points) != len(meters) + 1:
         raise ServiceError("The routing service returned an incomplete route. Try again in a minute.")
-    return RoadRoute(_main_roads(route), points, meters, seconds)
+    roads, name = _roads(route)
+    return RoadRoute(name, points, meters, seconds, roads)
 
 
-def _main_roads(route: dict) -> str:
-    """Name a route by the 2 numbered roads it spends most miles on, in driving order."""
+def _roads(route: dict) -> tuple[tuple[str, ...], str]:
+    """The roads used, longest first, and a name made of the 2 longest in driving order."""
     miles: dict[str, float] = {}
     for leg in route["legs"]:
         for step in leg["steps"]:
             road = (step.get("ref") or step.get("name") or "").split(";")[0].strip()
             if road:
                 miles[road] = miles.get(road, 0) + step["distance"]
-    longest = sorted(miles, key=miles.get, reverse=True)[:2]
-    return " and ".join(road for road in miles if road in longest) or "Local roads"
+    longest = tuple(sorted(miles, key=miles.get, reverse=True))
+    return longest, " and ".join(road for road in miles if road in longest[:2]) or "Local roads"
+
+
+def _tell_apart(routes: list[RoadRoute]) -> list[RoadRoute]:
+    """When routes share a name, add the longest road that only this one uses."""
+    named = []
+    for route in routes:
+        twins = [other for other in routes if other is not route and other.name == route.name]
+        own = next((road for road in route.roads if all(road not in twin.roads for twin in twins)), None)
+        named.append(replace(route, name=f"{route.name} via {own}") if twins and own else route)
+    return named
 
 
 def _without_spur(route: RoadRoute, via_index: int) -> RoadRoute:
@@ -74,8 +86,8 @@ def _without_spur(route: RoadRoute, via_index: int) -> RoadRoute:
     before, after = via_index, via_index
     while before > 0 and after < len(route.points) - 1 and route.points[before - 1] == route.points[after + 1]:
         before, after = before - 1, after + 1
-    return RoadRoute(route.name, route.points[:before] + route.points[after:],
-                     route.meters[:before] + route.meters[after:], route.seconds[:before] + route.seconds[after:])
+    return replace(route, points=route.points[:before] + route.points[after:],
+                   meters=route.meters[:before] + route.meters[after:], seconds=route.seconds[:before] + route.seconds[after:])
 
 
 def _detour(origin, destination, share: float) -> list[RoadRoute]:
@@ -104,5 +116,6 @@ def find_routes(origin, destination) -> list[RoadRoute]:
             different = all(shared_share(route.points, known.points) <= MAX_SHARED for known in found)
             if different and sum(route.seconds) <= fastest * MAX_SLOWER:
                 found.append(route)
+    found = _tell_apart(found)
     cache.set(key, found, 3600)
     return found
