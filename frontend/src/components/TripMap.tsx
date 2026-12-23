@@ -72,7 +72,7 @@ export function TripMap({ plan, selected, hour, picked, onSelect }: Props) {
     }
     map.current = m
     m.addControl(new NavigationControl({ showCompass: false }), 'top-right')
-    popup.current = new Popup({ offset: 10, maxWidth: '260px' })
+    popup.current = new Popup({ offset: 10, maxWidth: '260px', closeOnClick: false }) // the click handler below closes it
     const icon = document.createElement('div')
     icon.className = 'truck'
     icon.setAttribute('aria-label', 'Truck position')
@@ -93,6 +93,7 @@ export function TripMap({ plan, selected, hour, picked, onSelect }: Props) {
         const near = 6
         const [hit] = m.queryRenderedFeatures(
           [[event.point.x - near, event.point.y - near], [event.point.x + near, event.point.y + near]], { layers: ['checkpoint', 'route-line'] })
+        popup.current!.remove()
         if (!hit || !plan) return
         const { route, index } = hit.properties
         onSelect(route)
