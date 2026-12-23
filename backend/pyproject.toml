@@ -1,0 +1,15 @@
+[project]
+name = "weather-aware-truck-routing"
+version = "0.1.0"
+description = "Django API that ranks truck routes by weather risk, load weight and travel time"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=5.1,<6",
+    "djangorestframework>=3.18.3",
+    "gunicorn>=27.0.1",
+    "requests>=2.34.2",
+    "whitenoise>=6.12.0",
+]
+
+[tool.uv]
+package = false
