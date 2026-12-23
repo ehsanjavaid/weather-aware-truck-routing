@@ -2,18 +2,16 @@
 import os
 from pathlib import Path
 
-from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR.parent / "frontend" / "dist"
 
 DEBUG = os.environ.get("DEBUG") == "1"
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "development-only" if DEBUG else "")
-if not SECRET_KEY:
-    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY, or DEBUG=1 for local development.")
+SECRET_KEY = get_random_secret_key()  # Django needs one, but this app signs nothing: no logins, sessions or forms
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
-if render_host := os.environ.get("RENDER_EXTERNAL_HOSTNAME"):  # set by Render
-    ALLOWED_HOSTS.append(render_host)
+if os.environ.get("VERCEL"):  # set by the host
+    ALLOWED_HOSTS.append(".vercel.app")
 
 INSTALLED_APPS = ["rest_framework", "routing"]
 MIDDLEWARE = [

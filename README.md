@@ -22,7 +22,7 @@ cd backend && DEBUG=1 uv run python manage.py test
 cd frontend && npm test
 ```
 
-To deploy on Render, create a Blueprint from this repository; `render.yaml` and the `Dockerfile` do the rest. On another host, set `DJANGO_SECRET_KEY` and `ALLOWED_HOSTS`.
+To deploy, import the repository in Vercel. `vercel.json` builds the frontend and sends `/api` to Django, so there is nothing to configure. On another host, set `ALLOWED_HOSTS` and run `gunicorn config.wsgi` in `backend`; Django also serves the built frontend.
 
 ## How a trip is planned
 

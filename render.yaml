@@ -1,8 +1,0 @@
-services:
-  - type: web
-    name: weather-aware-truck-routing
-    runtime: docker
-    plan: free
-    envVars:
-      - key: DJANGO_SECRET_KEY
-        generateValue: true
